@@ -5,6 +5,14 @@ Test script to verify environment variables and basic functionality
 import os
 import sys
 
+# Load environment variables from .env file
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+    print("✓ Loaded .env file")
+except ImportError:
+    print("⚠ python-dotenv not installed, using system environment variables only")
+
 def test_environment():
     """Test if required environment variables are set"""
     print("Testing environment variables...")

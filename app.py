@@ -1,9 +1,13 @@
 from flask import Flask, render_template, request, jsonify, redirect, url_for, make_response
+from dotenv import load_dotenv
 import requests
 import os
 import json
 from datetime import datetime
 from auth import UserAuth, login_required
+
+# Load environment variables from .env file
+load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv('SECRET_KEY', 'your-secret-key-change-in-production')
@@ -14,8 +18,8 @@ auth = UserAuth()
 # Memory configuration
 MAX_MEMORY_MESSAGES = 10
 
-# OpenRouter API configuration - Use environment variable in production
-OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY', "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")
+# OpenRouter API configuration
+OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY')
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 # Production logging

@@ -2,17 +2,32 @@
 
 ## Environment Variables Setup
 
+### Local Development (.env file)
+
+1. **Copy .env.example to .env**
+   ```bash
+   copy .env.example .env
+   ```
+
+2. **Update .env with your values**
+   ```
+   OPENROUTER_API_KEY=sk-or-v1-your-actual-key-here
+   SECRET_KEY=generate-a-long-random-string-here
+   ```
+
 ### Required Environment Variables
 
 1. **OPENROUTER_API_KEY**
    - Get your API key from https://openrouter.ai/
    - Format: `sk-or-v1-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
-   - Set in Render dashboard: Environment → Add Environment Variable
+   - Local: Set in `.env` file
+   - Production: Set in Render dashboard: Environment → Add Environment Variable
 
 2. **SECRET_KEY**
    - Generate a secure random string (32+ characters)
    - Example: `your-super-secret-key-here-make-it-long-and-random`
-   - Set in Render dashboard: Environment → Add Environment Variable
+   - Local: Set in `.env` file  
+   - Production: Set in Render dashboard: Environment → Add Environment Variable
 
 ### Render.com Setup
 
