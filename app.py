@@ -231,18 +231,37 @@ def chat():
             'temperature': 0.7
         }
         
+        print(f"DEBUG: Making request to {OPENROUTER_URL}")
+        print(f"DEBUG: Request data: {data}")
+        
         response = requests.post(OPENROUTER_URL, headers=headers, json=data, timeout=30)
+        
+        print(f"DEBUG: Response status: {response.status_code}")
         
         if response.status_code == 200:
             response_data = response.json()
-            ai_message = response_data['choices'][0]['message']['content']
+            print(f"DEBUG: Response data keys: {list(response_data.keys())}")
             
-            add_to_memory(user_message, ai_message, personality, user_id)
-            
-            return jsonify({'response': ai_message})
+            if 'choices' in response_data and len(response_data['choices']) > 0:
+                ai_message = response_data['choices'][0]['message']['content']
+                add_to_memory(user_message, ai_message, personality, user_id)
+                return jsonify({'response': ai_message})
+            else:
+                print(f"DEBUG: Invalid response format: {response_data}")
+                return jsonify({'error': 'Invalid response from AI service'}), 500
         else:
             error_msg = f"API Error: {response.status_code} - {response.text}"
             print(error_msg)
+            
+            # Parse error details if possible
+            try:
+                error_data = response.json()
+                if 'error' in error_data:
+                    error_detail = error_data['error'].get('message', 'Unknown API error')
+                    return jsonify({'error': f'AI API Error: {error_detail}'}), 500
+            except:
+                pass
+                
             return jsonify({'error': 'Failed to get AI response'}), 500
             
     except requests.exceptions.Timeout:
@@ -254,7 +273,7 @@ def chat():
         print(f"Unexpected error: {e}")
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
-@app.route('/clear_memory', methods=['POST'])
+@app.route('/clear-memory', methods=['POST'])
 def clear_memory():
     """Clear conversation memory"""
     try:
@@ -277,6 +296,28 @@ def clear_memory():
     except Exception as e:
         print(f"Error clearing memory: {e}")
         return jsonify({'success': False, 'message': 'Failed to clear memory'})
+
+@app.route('/memory-status')
+def memory_status():
+    """Get memory status for frontend"""
+    try:
+        user_id = None
+        session_token = request.cookies.get('session_token')
+        if session_token:
+            session_data = auth.verify_session(session_token)
+            if session_data['valid']:
+                user_id = session_data['user']['id']
+        
+        memory = load_conversation_memory(user_id)
+        memory_file = get_user_memory_file(user_id) if user_id else 'conversation_memory.json'
+        
+        return jsonify({
+            'memory_count': len(memory),
+            'memory_file_exists': os.path.exists(memory_file),
+            'user_authenticated': user_id is not None
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 @app.route('/health')
 def health():
