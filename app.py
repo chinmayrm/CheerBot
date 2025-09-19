@@ -15,7 +15,7 @@ auth = UserAuth()
 MAX_MEMORY_MESSAGES = 10
 
 # OpenRouter API configuration
-OPENROUTER_API_KEY = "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"
+OPENROUTER_API_KEY = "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"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 def get_user_memory_file(user_id):
