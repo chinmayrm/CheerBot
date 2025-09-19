@@ -21,6 +21,9 @@ instance/
 *.db
 *.sqlite3
 
+# Memory files
+conversation_memory*.json
+
 # Logs
 *.log
 
