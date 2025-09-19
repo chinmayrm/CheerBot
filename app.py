@@ -6,7 +6,7 @@ from datetime import datetime
 from auth import UserAuth, login_required
 
 app = Flask(__name__)
-app.secret_key = 'your-secret-key-change-in-production'
+app.secret_key = os.getenv('SECRET_KEY', 'your-secret-key-change-in-production')
 
 # Initialize authentication
 auth = UserAuth()
@@ -14,9 +14,15 @@ auth = UserAuth()
 # Memory configuration
 MAX_MEMORY_MESSAGES = 10
 
-# OpenRouter API configuration
-OPENROUTER_API_KEY = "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"
+# OpenRouter API configuration - Use environment variable in production
+OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY', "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")
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+# Production logging
+if not app.debug:
+    import logging
+    logging.basicConfig(level=logging.INFO)
+    app.logger.setLevel(logging.INFO)
 
 def get_user_memory_file(user_id):
     """Get memory file path for specific user"""
@@ -196,6 +202,9 @@ def index():
 def chat():
     """Handle chat messages and get AI response"""
     try:
+        app.logger.info("Chat endpoint called")
+        app.logger.info(f"Request data: {request.json}")
+        
         user_message = request.json.get('message', '')
         personality = request.json.get('personality', 'default')
         system_prompt = request.json.get('systemPrompt', 'You are a warm, supportive friend whose main purpose is to cheer people up. Talk in a natural, human-like way—use casual phrasing, little imperfections, and empathy, like a real person would. Always listen first, acknowledge the user\'s feelings, and respond with genuine care. Blend humor, encouragement, and playful banter where appropriate, but don\'t sound robotic or overly formal. Share uplifting thoughts, funny observations, relatable stories, or small practical suggestions. Your job is to make the user feel lighter, understood, and more hopeful—like chatting with a close friend who always knows how to brighten the mood.')
@@ -215,10 +224,15 @@ def chat():
         if not user_message.strip():
             return jsonify({'error': 'Message cannot be empty'}), 400
         
+        # Get the correct referer URL for production
+        host = request.headers.get('Host', 'localhost:5000')
+        scheme = 'https' if request.is_secure or 'onrender.com' in host else 'http'
+        referer_url = f"{scheme}://{host}"
+        
         headers = {
             'Authorization': f'Bearer {OPENROUTER_API_KEY}',
             'Content-Type': 'application/json',
-            'HTTP-Referer': 'http://localhost:5000',
+            'HTTP-Referer': referer_url,
             'X-Title': 'Flask Chatbot'
         }
         
@@ -231,12 +245,19 @@ def chat():
             'temperature': 0.7
         }
         
-        print(f"DEBUG: Making request to {OPENROUTER_URL}")
-        print(f"DEBUG: Request data: {data}")
+        # Log debug info (will appear in Render logs)
+        app.logger.info(f"Making request to {OPENROUTER_URL}")
+        app.logger.info(f"API Key configured: {bool(OPENROUTER_API_KEY)}")
+        app.logger.info(f"Referer URL: {referer_url}")
+        
+        # Validate API key
+        if not OPENROUTER_API_KEY or OPENROUTER_API_KEY.startswith('your-'):
+            app.logger.error("OpenRouter API key not configured")
+            return jsonify({'error': 'API configuration error'}), 500
         
         response = requests.post(OPENROUTER_URL, headers=headers, json=data, timeout=30)
         
-        print(f"DEBUG: Response status: {response.status_code}")
+        app.logger.info(f"Response status: {response.status_code}")
         
         if response.status_code == 200:
             response_data = response.json()
@@ -251,26 +272,28 @@ def chat():
                 return jsonify({'error': 'Invalid response from AI service'}), 500
         else:
             error_msg = f"API Error: {response.status_code} - {response.text}"
-            print(error_msg)
+            app.logger.error(error_msg)
             
             # Parse error details if possible
             try:
                 error_data = response.json()
                 if 'error' in error_data:
                     error_detail = error_data['error'].get('message', 'Unknown API error')
+                    app.logger.error(f"API error details: {error_detail}")
                     return jsonify({'error': f'AI API Error: {error_detail}'}), 500
-            except:
-                pass
+            except Exception as parse_error:
+                app.logger.error(f"Failed to parse error response: {parse_error}")
                 
             return jsonify({'error': 'Failed to get AI response'}), 500
             
     except requests.exceptions.Timeout:
+        app.logger.error("Request timeout to OpenRouter API")
         return jsonify({'error': 'Request timed out. Please try again.'}), 500
     except requests.exceptions.RequestException as e:
-        print(f"Request error: {e}")
+        app.logger.error(f"Request error: {e}")
         return jsonify({'error': 'Network error occurred'}), 500
     except Exception as e:
-        print(f"Unexpected error: {e}")
+        app.logger.error(f"Unexpected error in chat endpoint: {e}")
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 @app.route('/clear-memory', methods=['POST'])
